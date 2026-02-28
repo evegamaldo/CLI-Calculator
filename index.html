@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>calculator.py — CLI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0c0e0f;
+      --surface: #14171a;
+      --border: #2a302e;
+      --text: #00ff88;
+      --text-dim: #5a7a68;
+      --cursor: #00ff88;
+      --error: #ff6b6b;
+      --prompt: #7ee787;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "JetBrains Mono", "Consolas", "Monaco", monospace;
+      font-size: 15px;
+      line-height: 1.6;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    .terminal {
+      width: 100%;
+      max-width: 640px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+      overflow: hidden;
+    }
+
+    .terminal-header {
+      padding: 10px 14px;
+      background: rgba(0, 0, 0, 0.3);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .terminal-header .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .terminal-header .dot:nth-child(1) { background: #ff5f57; }
+    .terminal-header .dot:nth-child(2) { background: #febc2e; }
+    .terminal-header .dot:nth-child(3) { background: #28c840; }
+
+    .terminal-title {
+      flex: 1;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .terminal-body {
+      padding: 20px 24px 24px;
+      min-height: 280px;
+    }
+
+    .output {
+      white-space: pre-wrap;
+      word-break: break-all;
+      margin-bottom: 1rem;
+    }
+
+    .output-line {
+      margin: 0.15em 0;
+    }
+
+    .output-line.prompt-line {
+      color: var(--prompt);
+    }
+
+    .output-line.result {
+      color: var(--text);
+    }
+
+    .output-line.error {
+      color: var(--error);
+    }
+
+    .output-line.usage {
+      color: var(--text-dim);
+    }
+
+    .input-row {
+      display: flex;
+      align-items: center;
+      gap: 0;
+    }
+
+    .prompt {
+      color: var(--prompt);
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    .prompt::after {
+      content: " ";
+    }
+
+    #command {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: inherit;
+      font-size: inherit;
+      caret-color: var(--cursor);
+    }
+
+    #command::placeholder {
+      color: var(--text-dim);
+    }
+
+    .cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1.1em;
+      background: var(--cursor);
+      animation: blink 1s step-end infinite;
+      vertical-align: text-bottom;
+    }
+
+    @keyframes blink {
+      50% { opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="terminal">
+    <div class="terminal-header">
+      <span class="dot"></span>
+      <span class="dot"></span>
+      <span class="dot"></span>
+      <span class="terminal-title">calculator.py — CLI</span>
+    </div>
+    <div class="terminal-body">
+      <div class="output" id="output"></div>
+      <div class="input-row">
+        <span class="prompt">$</span>
+        <input type="text" id="command" autocomplete="off" spellcheck="false" placeholder="10 + 5" />
+        <span class="cursor" id="cursor"></span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const OPS = {
+      "+": (a, b) => a + b,
+      "-": (a, b) => a - b,
+      "*": (a, b) => a * b,
+      "x": (a, b) => a * b,
+      "/": (a, b) => {
+        if (b === 0) throw new Error("Cannot divide by zero");
+        return a / b;
+      },
+    };
+
+    function parseNumber(s) {
+      const n = parseFloat(s);
+      if (Number.isNaN(n)) throw new Error(`Invalid number: ${s}`);
+      return n;
+    }
+
+    function run(input) {
+      const parts = input.trim().split(/\s+/);
+      if (parts.length !== 3) {
+        return {
+          error: true,
+          message: "Usage: <number> <operator> <number>\n  Operators: + - * / (or x for multiply)\n  Example:   10 + 5",
+          usage: true,
+        };
+      }
+
+      const [leftStr, op, rightStr] = parts;
+      if (!(op in OPS)) {
+        return { error: true, message: `Unknown operator: ${op}. Use one of: + - * / x` };
+      }
+
+      try {
+        const left = parseNumber(leftStr);
+        const right = parseNumber(rightStr);
+        let result = OPS[op](left, right);
+        result = Number.isInteger(result) ? result : result;
+        return { result };
+      } catch (e) {
+        return { error: true, message: e.message };
+      }
+    }
+
+    const outputEl = document.getElementById("output");
+    const commandEl = document.getElementById("command");
+
+    function appendLine(text, className) {
+      const line = document.createElement("div");
+      line.className = "output-line " + (className || "");
+      line.textContent = text;
+      outputEl.appendChild(line);
+      outputEl.scrollTop = outputEl.scrollHeight;
+    }
+
+    function handleSubmit(e) {
+      e.preventDefault();
+      const raw = commandEl.value.trim();
+      if (!raw) return;
+
+      appendLine("$ " + raw, "prompt-line");
+
+      const out = run(raw);
+      if (out.error) {
+        appendLine(out.message, out.usage ? "usage" : "error");
+      } else {
+        appendLine(String(out.result), "result");
+      }
+
+      commandEl.value = "";
+    }
+
+    commandEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") handleSubmit(e);
+    });
+
+    // Initial usage hint
+    appendLine("Usage: python calculator.py <number> <operator> <number>", "usage");
+    appendLine("  Operators: + - * / (or x for multiply)", "usage");
+    appendLine("  Example:   python calculator.py 10 + 5", "usage");
+    appendLine("", "usage");
+    commandEl.focus();
+  </script>
+</body>
+</html>
